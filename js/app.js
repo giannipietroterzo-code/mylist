@@ -1,4 +1,4 @@
-import { native, checkUpdate, openUpdate } from './native.js'; // per primo: nell'app Android sostituisce dettatura e voce del browser
+import { native, checkUpdate, openUpdate, Telefono } from './native.js'; // per primo: nell'app Android sostituisce dettatura e voce del browser
 import { icon, listIcon } from './icons.js';
 import {
   data, settings, saveData, saveSettings, snapshot, replaceData, resetAll,
@@ -1302,6 +1302,22 @@ function bindReminderSettings(root) {
 }
 
 // ---------- Impostazioni ----------
+// la prova «solo il telefono»: cosa offre questo Android, e il pulsante per scaricare il pacchetto della lingua
+async function ascoltoStato(root) {
+  const el = $('#sAscolto', root); if (!el || !Telefono) return;
+  const lang = settings.lang || 'it-IT', nome = (l) => String(l).toLowerCase();
+  const c = await Telefono.stato({ language: lang }).catch(() => null);
+  if (!c) { el.textContent = 'Non riesco a interrogare il riconoscitore del telefono.'; return; }
+  if (!c.disponibile) { el.innerHTML = `${icon('warn')} Questo telefono (Android ${esc(c.android)}) non ha un riconoscitore che lavora senza rete: resta Google, in rete.`; return; }
+  const ha = (xs) => (xs || []).some((l) => nome(l).slice(0, 2) === nome(lang).slice(0, 2));
+  const base = `<b>Google, in rete</b>: la voce va ai server di Google. <b>Solo il telefono</b>: niente esce dal telefono.`;
+  if (!c.installate) { el.innerHTML = `${base} Android ${esc(c.android)} non dice quali lingue ha: prova e vedi.`; return; }
+  if (ha(c.installate)) { el.innerHTML = `${base} ${icon('check')} Pacchetto della lingua presente.`; return; }
+  if (ha(c.inArrivo)) { el.innerHTML = `${base} Il pacchetto della lingua si sta scaricando.`; return; }
+  el.innerHTML = `${base} ${icon('warn')} Manca il pacchetto della lingua. <button class="pill-btn ghost" id="sAscoltoScarica">${icon('download')}Scaricalo</button>`;
+  $('#sAscoltoScarica', root).onclick = () => Telefono.scarica({ language: lang }).then(() => { toast('Android scarica il pacchetto: ci vuole qualche minuto'); setTimeout(() => ascoltoStato(root), 4000); }).catch((e) => toast(`Non si scarica: ${e?.message || e}`));
+}
+
 function openSettings() {
   const seg = (name, val, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, t]) => `<button class="${val === v ? 'on' : ''}" data-v="${v}">${t}</button>`).join('')}</div>`;
   openSheet(`
@@ -1354,6 +1370,9 @@ function openSettings() {
       <label class="lbl">Pausa prima dell'invio automatico</label>
       ${seg('pause', settings.pause, [['short', 'Breve'], ['normal', 'Normale'], ['long', 'Lunga']])}
       <p class="muted small">Quando smetti di parlare la nota parte da sola. Se ti fermi a metà frase ("compra il latte e…") aspetto un po' di più.</p>
+      ${native && Telefono ? `<label class="lbl">Chi capisce le parole <span class="muted">· prova</span></label>
+      ${seg('ascolto', settings.ascolto, [['rete', 'Google, in rete'], ['telefono', 'Solo il telefono']])}
+      <p class="muted small" id="sAscolto">Controllo il riconoscitore del telefono…</p>` : ''}
       ${voiceSupported ? '' : `<p class="muted small">${icon('warn')} Questo browser non supporta la dettatura: usa Chrome su Android, oppure il microfono della tastiera.</p>`}
     </section>
 
@@ -1438,7 +1457,8 @@ function openSettings() {
       if (s.dataset.seg === 'theme') applyTheme();
       render();
     }));
-    $('#sLang', root).onchange = (e) => { settings.lang = e.target.value; saveSettings(); };
+    $('#sLang', root).onchange = (e) => { settings.lang = e.target.value; saveSettings(); ascoltoStato(root); };
+    ascoltoStato(root);
     $('#sTest', root).onclick = async () => {
       const st = $('#sStatus', root);
       st.className = 'status small';

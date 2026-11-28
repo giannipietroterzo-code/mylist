@@ -7,6 +7,9 @@ export const native = !!window.Capacitor?.isNativePlatform?.();
 const plugin = (name) => (native ? window.Capacitor.Plugins?.[name] || window.Capacitor.registerPlugin?.(name) : null);
 export const Notif = plugin('LocalNotifications');
 const Speech = plugin('SpeechRecognition');
+export const Telefono = plugin('AscoltoTelefono'); // dettatura solo sul telefono, senza rete (prova: Impostazioni → Dettatura)
+// chi capisce le parole: 'rete' = il riconoscitore normale di Android (Google, online); 'telefono' = solo on-device
+const motore = () => { try { return JSON.parse(localStorage.getItem('mylist.settings.v1') || '{}').ascolto === 'telefono' && Telefono ? Telefono : Speech; } catch (e) { return Speech; } };
 const TTS = plugin('TextToSpeech');
 const App = plugin('App');
 
@@ -51,23 +54,24 @@ class NativeRecognition {
         if (r.speechRecognition !== 'granted') return this._fail('not-allowed');
       }
       if (this._done) return;
-      this._subs.push(await Speech.addListener('partialResults', (d) => {
+      const S = (this._S = motore());
+      this._subs.push(await S.addListener('partialResults', (d) => {
         const t = (d.matches?.[0] || '').trim();
         if (!t || this._done) return;
         if (!this._heard) { this._heard = true; this.onspeechstart?.({}); }
         this._text = t;
         this._emit(false);
       }));
-      this._subs.push(await Speech.addListener('listeningState', (d) => {
+      this._subs.push(await S.addListener('listeningState', (d) => {
         if (d.status === 'started') this.onaudiostart?.({});
         else if (d.status === 'stopped') setTimeout(() => this._finish(), 250); // l'ultimo pezzo arriva un attimo dopo
       }));
-      Speech.start({ language: this.lang, maxResults: 1, partialResults: true, popup: false })
+      S.start({ language: this.lang, maxResults: 1, partialResults: true, popup: false })
         .then((r) => { if (r?.matches?.[0]) { this._text = r.matches[0]; this._finish(); } })
         .catch((e) => {
           const msg = String(e?.message || e);
           if (/match|understand|speech|timeout|busy|client/i.test(msg)) this._finish(); // silenzio, niente di capito o fermato: fine normale
-          else this._fail(/permission/i.test(msg) ? 'not-allowed' : /network/i.test(msg) ? 'network' : 'audio-capture');
+          else this._fail(/permission/i.test(msg) ? 'not-allowed' : /network/i.test(msg) ? 'network' : /lingua/i.test(msg) ? 'language-not-supported' : 'audio-capture');
         });
     } catch (e) { this._fail('audio-capture'); }
   }
@@ -82,7 +86,7 @@ class NativeRecognition {
     this._done = true;
     if (this._text) this._emit(true);
     this._cleanup();
-    Speech.stop().catch(() => {});
+    (this._S || Speech).stop().catch(() => {});
     this.onend?.({});
   }
   _fail(code) {
@@ -90,7 +94,7 @@ class NativeRecognition {
     this.onerror?.({ error: code });
     this._finish();
   }
-  stop() { Speech.stop().catch(() => {}); setTimeout(() => this._finish(), 700); }
+  stop() { (this._S || Speech).stop().catch(() => {}); setTimeout(() => this._finish(), 700); }
   abort() { this._text = ''; this._finish(); }
 }
 

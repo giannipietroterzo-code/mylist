@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'auto', // auto | light | medium | medium2 | medium3 | dark
   lang: 'it-IT',
   pause: 'normal', // short | normal | long: silenzio prima dell'invio automatico
+  ascolto: 'rete', // solo app Android: rete (riconoscitore normale, Google online) | telefono (solo on-device, prova)
   grouped: true,
   showDone: false,
   view: 'all',

@@ -132,7 +132,7 @@ function hear(again) {
       closed = true;
       clearTimeout(T.timer);
       T.due = null; T.sr = null; T.finish = null;
-      note(/allowed/.test(e.error) ? 'Non ho il permesso di usare il microfono.' : e.error === 'network' ? 'Per ascoltarti serve la rete.' : `Il microfono non va (${e.error}).`);
+      note(/allowed/.test(e.error) ? 'Non ho il permesso di usare il microfono.' : e.error === 'network' ? 'Per ascoltarti serve la rete.' : e.error === 'language-not-supported' ? 'Sul telefono manca il pacchetto della lingua: Impostazioni → Dettatura.' : `Il microfono non va (${e.error}).`);
       setState('rest', 'Tocca per riprovare');
     });
     q.onend = () => {

@@ -46,6 +46,7 @@ Per l'installazione e per il microfono serve **HTTPS**. Il modo più rapido, gra
 Oltre al sito c'è un APK, la stessa app impacchettata con Capacitor (cartella `app/`). In più del sito ha:
 - **promemoria nativi**: suonano all'ora esatta anche ad app chiusa e dopo un riavvio, fino a 14 giorni avanti, con **Fatto** e **+10 min** sulla notifica, anche insistenti; il testo non esce dal telefono;
 - **dettatura e voce di Android** al posto di quelle di Chrome (che nella WebView non ci sono);
+- **dettatura solo sul telefono** (prova, dalla 1.36): in Impostazioni → Dettatura → *Chi capisce le parole* scegli **Google, in rete** (il riconoscitore normale di Android, online) o **Solo il telefono** (il riconoscitore on-device di Android 12 e successivi: l'audio non esce dal telefono, non ripiega mai sulla rete). Lì si vede se il pacchetto della lingua c'è e, da Android 13, si scarica col pulsante;
 - il **tasto indietro** che chiude quello che è aperto.
 
 I dati dell'app sono separati da quelli del sito: si portano con Impostazioni → Esporta / Importa.
