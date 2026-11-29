@@ -1,5 +1,5 @@
 {
-  "version": "1.36",
-  "url": "https://github.com/giannipietroterzo-code/mylist/releases/download/v1.36/MyList-1.36.apk",
-  "notes": "Prova: dettatura solo sul telefono, senza rete (Impostazioni → Dettatura)"
+  "version": "1.37",
+  "url": "https://github.com/giannipietroterzo-code/mylist/releases/download/v1.37/MyList-1.37.apk",
+  "notes": "Revisione completa: Esporta funziona nell'app (Condividi di Android), Lisa non ripete più i nomi accanto ai cartellini, correzioni e pulizia"
 }
