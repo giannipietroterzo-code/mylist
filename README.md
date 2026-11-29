@@ -1,14 +1,14 @@
 # MyList ✓
 
 To-do list per smartphone Android: inserimento rapido, dettatura vocale, liste separate e smistamento intelligente con AI (OpenRouter).
-È una **PWA**: HTML/CSS/JS puri, niente build, niente server. Si installa sulla Home e funziona anche offline.
+È una **PWA**: HTML/CSS/JS puri, niente build, niente server. Si installa sulla Home e funziona anche offline. La stessa app esiste come **APK per Android** (vedi *L'app Android vera*), con promemoria e dettatura nativi.
 
 ## Cosa fa
 
 - **Inserimento lampo**: barra fissa in basso. Scrivi e premi Invio; il campo resta pronto per la voce successiva.
 - **Dettatura con invio automatico**: con il campo vuoto il pulsante tondo è un microfono. Lo tocchi e parli: quando smetti, una barra si svuota e la nota parte da sola. Se ti fermi su una frase lasciata a metà ("compra il latte e…") aspetta di più. Pausa regolabile in Impostazioni (Breve / Normale / Lunga); "Invia ora" per non aspettare. Dopo l'invio si apre la lista dove è finita la nota, evidenziata.
-- **Scorciatoia dalla Home**: tieni premuta l'icona di MyList e scegli **Detta**: si apre già in ascolto. Trascina **Detta** sulla Home per avere un'icona a sé: icona normale = liste, icona Detta = dettatura immediata (lo stesso con **Scrivi** per la tastiera).
-- **Condividi verso MyList**: da qualunque app (Chrome, WhatsApp…) usa *Condividi → MyList* per trasformare un testo in una voce.
+- **Scorciatoia dalla Home** (sito installato): tieni premuta l'icona di MyList e scegli **Detta**: si apre già in ascolto. Trascina **Detta** sulla Home per avere un'icona a sé: icona normale = liste, icona Detta = dettatura immediata (lo stesso con **Scrivi** per la tastiera).
+- **Condividi verso MyList** (sito installato): da qualunque app (Chrome, WhatsApp…) usa *Condividi → MyList* per trasformare un testo in una voce.
 - **Liste** con icona e colore: gialli, grigi e i toni morbidi *Natura* (salvia, eucalipto, azzurro polvere, terracotta, rosa argilla, oliva, lavanda, sabbia). Quando crei una lista, icona e colore si propongono da soli in base al nome ("Palestra" → manubrio verde salvia, "Viaggi" → aereo azzurro), finché non li scegli tu. Le chip in alto filtrano; **Tutte** mostra tutto, raggruppato per lista oppure in un elenco unico.
 - **Gestisci liste** (icona etichette in alto o da Impostazioni): rinomina, cambia colore, elimina. Ogni lista è eliminabile (ne resta sempre almeno una); se contiene voci scegli se eliminarle o spostarle in un'altra lista.
 - **Spunta a voce**: di' o scrivi cosa hai già fatto ("ho preso le patate", "comprato il latte e il pane", "la lavatrice è fatta") e MyList spunta la voce corrispondente ("Prendere le patate") invece di crearne una nuova. Con l'AI capisce anche frasi miste ("ho preso le patate, devo comprare le uova"); senza AI funziona lo stesso con un riconoscimento locale. Se non trova niente da spuntare te lo dice e ti propone di aggiungerla.
@@ -31,15 +31,10 @@ To-do list per smartphone Android: inserimento rapido, dettatura vocale, liste s
 
 ## Metterla sul telefono
 
-Per l'installazione e per il microfono serve **HTTPS**. Il modo più rapido, gratis:
+- **Android (consigliato)**: l'app vera, con i promemoria che suonano anche ad app chiusa. Vedi la sezione qui sotto.
+- **Sito**: <https://giannipietroterzo-code.github.io/mylist/>, da Chrome. Menu ⋮ → **Installa app** per averla sulla schermata Home. Al primo tocco sul microfono Chrome chiede il permesso.
 
-1. **Netlify Drop**: vai su <https://app.netlify.com/drop> e trascina l'intera cartella `MyList`. Ti dà subito un URL `https://…netlify.app`.
-   In alternativa vanno bene GitHub Pages o Cloudflare Pages.
-2. Sul telefono apri l'URL con **Chrome**.
-3. Menu ⋮ → **Installa app** (oppure *Aggiungi a schermata Home*).
-4. Al primo tocco sul microfono Chrome chiede il permesso: concedilo.
-
-> Nota: la dettatura usa il riconoscimento vocale di Chrome, che lavora online. Senza rete puoi sempre usare il 🎙️ della tastiera (Gboard).
+> La dettatura usa il riconoscimento vocale di Chrome (o di Android, nell'app), che di solito lavora online. Senza rete resta il 🎙️ della tastiera (Gboard); nell'app c'è anche la prova «Solo il telefono» in Impostazioni → Dettatura.
 
 ## L'app Android vera
 
@@ -47,7 +42,8 @@ Oltre al sito c'è un APK, la stessa app impacchettata con Capacitor (cartella `
 - **promemoria nativi**: suonano all'ora esatta anche ad app chiusa e dopo un riavvio, fino a 14 giorni avanti, con **Fatto** e **+10 min** sulla notifica, anche insistenti; il testo non esce dal telefono;
 - **dettatura e voce di Android** al posto di quelle di Chrome (che nella WebView non ci sono);
 - **dettatura solo sul telefono** (prova, dalla 1.36): in Impostazioni → Dettatura → *Chi capisce le parole* scegli **Google, in rete** (il riconoscitore normale di Android, online) o **Solo il telefono** (il riconoscitore on-device di Android 12 e successivi: l'audio non esce dal telefono, non ripiega mai sulla rete). Lì si vede se il pacchetto della lingua c'è e, da Android 13, si scarica col pulsante;
-- il **tasto indietro** che chiude quello che è aperto.
+- il **tasto indietro** che chiude quello che è aperto;
+- **Esporta** apre il *Condividi* di Android: il backup si salva su Drive, in File o si manda per email (la WebView non scarica file).
 
 I dati dell'app sono separati da quelli del sito: si portano con Impostazioni → Esporta / Importa.
 
@@ -67,9 +63,9 @@ I dati dell'app sono separati da quelli del sito: si portano con Impostazioni �
 
 Se l'AI non risponde, la voce viene aggiunta comunque, così com'è, nella lista corrente.
 
-**IA di Chrome.** In Impostazioni → IA di Chrome vedi se il browser ce l'ha (presente, da scaricare, non utilizzabile, non presente), puoi scaricarla e provarla col pulsante *Prova l'IA di Chrome*. Con l'interruttore **Usala per prima** risponde lei (Gemini Nano, gratis e sul dispositivo) e OpenRouter resta di riserva se non ce la fa. Senza chiave OpenRouter si attiva da sola, se il browser ce l'ha. Oggi esiste solo su Chrome per computer con hardware adeguato (Windows, macOS, Linux; tanta memoria e spazio libero). **Su Chrome per Android non è ancora disponibile.** L'italiano non è ancora tra le lingue ufficiali di Gemini Nano, quindi la qualità è inferiore a OpenRouter.
+**IA di Chrome** (solo sul sito: nell'app Android la scheda non c'è). In Impostazioni → IA di Chrome vedi se il browser ce l'ha (presente, da scaricare, non utilizzabile, non presente), puoi scaricarla e provarla col pulsante *Prova l'IA di Chrome*. Con l'interruttore **Usala per prima** risponde lei (Gemini Nano, gratis e sul dispositivo) e OpenRouter resta di riserva se non ce la fa. Senza chiave OpenRouter si attiva da sola, se il browser ce l'ha. Oggi esiste solo su Chrome per computer con hardware adeguato (Windows, macOS, Linux; tanta memoria e spazio libero). **Su Chrome per Android non è ancora disponibile.** L'italiano non è ancora tra le lingue ufficiali di Gemini Nano, quindi la qualità è inferiore a OpenRouter.
 
-**Privacy**: liste e chiave restano solo nel `localStorage` del telefono. All'AI vengono inviati solo la nota, i nomi delle liste e le ultime voci di ciascuna (per capire a cosa serve ogni lista).
+**Privacy**: liste e chiave restano solo nel `localStorage` del telefono. Per smistare una nota all'AI vanno solo la nota, i nomi delle liste e le ultime voci di ciascuna (per capire a cosa serve ogni lista). La chat con Lisa invece manda a ogni domanda tutto MyList, appunti e idee compresi. La chat usa sempre OpenRouter quando c'è la chiave: l'IA di Chrome è troppo piccola per tenere in testa tutto.
 
 ## Chiedi a Lisa (la chat)
 

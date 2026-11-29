@@ -75,6 +75,15 @@ export function occurrences(it, untilMs) {
   return out;
 }
 
+// Dal JSON del modello (smistamento e chat): minuti interi non negativi, o null
+export const mins = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.max(0, Math.round(+v)));
+// Ripetizione valida o null: { every: 'day' | 'week' | 'month', n ≥ 1, days: [0-6] solo per 'week' }
+export function cleanRepeat(r) {
+  if (!r || !['day', 'week', 'month'].includes(r.every)) return null;
+  const days = Array.isArray(r.days) ? [...new Set(r.days.map(Number).filter((d) => d >= 0 && d <= 6))] : [];
+  return { every: r.every, n: Math.max(1, parseInt(r.n, 10) || 1), days: r.every === 'week' && days.length ? days : null };
+}
+
 // "ogni ora", "ogni mezz'ora", "ogni 20 min", "ogni 2 ore"
 export function nagLabel(n) {
   if (!(n > 0)) return '';

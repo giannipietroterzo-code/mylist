@@ -4,6 +4,8 @@
 //  - l'IA integrata in Chrome (Gemini Nano, gratis e sul dispositivo): se l'utente la attiva risponde
 //    per prima e OpenRouter resta di riserva; senza chiave OpenRouter si attiva da sola, se c'è.
 //    Oggi esiste solo su Chrome per computer con hardware adeguato; su Android non ancora.
+import { dayKey, hhmm, mins, cleanRepeat } from './when.js';
+
 const API = 'https://openrouter.ai/api/v1';
 
 const hasKey = (s) => !!(s.apiKey && s.apiKey.trim());
@@ -109,24 +111,13 @@ function extractJSON(text) {
   return JSON.parse(clean.slice(start, end + 1));
 }
 
-// minuti dal JSON del modello: numero intero o null
-const mins = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.round(+v));
-
-function cleanRepeat(r) {
-  if (!r || !['day', 'week', 'month'].includes(r.every)) return null;
-  const days = Array.isArray(r.days) ? [...new Set(r.days.map(Number).filter((d) => d >= 0 && d <= 6))] : [];
-  return { every: r.every, n: Math.max(1, mins(r.n) || 1), days: r.every === 'week' && days.length ? days : null };
-}
-
-const fmtDate = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // lists: [{ name, examples: [testi di voci già presenti] }] — gli esempi aiutano a capire a cosa serve ogni lista
 // todo: [{ text, list }] voci ancora da fare, numerate nel prompt: l'AI indica quali risultano già fatte
 // Risultato: { items: [{ text, list, due, time, in, remind, repeat }], done: [indici in todo], notes: [{ title, text, idea }], search: { query, keywords } | null }
 export async function organize(text, lists, settings, { openList, fallback, todo = [], inNotes = false }) {
   const now = new Date();
-  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const hm = hhmm(now);
   const day = now.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const names = lists
     .map((l) => `- ${l.name}${l.examples.length ? ` (contiene già: ${l.examples.map((e) => `"${e}"`).join(', ')})` : ''}`)
@@ -143,7 +134,7 @@ PRIMA DI TUTTO decidi di che tipo è ogni parte della frase:
 - COSA GIÀ FATTA ("done"): dice di aver fatto qualcosa che era da fare.
 Nel dubbio fra appunto e cosa da fare chiediti: c'è un verbo d'azione da spuntare? Se no, è un appunto. Se l'azione è solo ipotizzata ("si potrebbe", "magari", "sarebbe bello"), è un'idea.
 
-Oggi è ${day} (${fmtDate(now)}), sono le ${hm}.
+Oggi è ${day} (${dayKey(now)}), sono le ${hm}.
 
 Liste dell'utente:
 ${names}
@@ -200,7 +191,7 @@ Rispondi SOLO con JSON valido, senza altro testo:
       due: /^\d{4}-\d{2}-\d{2}$/.test(i.due || '') ? i.due : null,
       time: /^\d{1,2}:\d{2}$/.test(i.time || '') ? i.time.padStart(5, '0') : null,
       in: mins(i.in) > 0 ? mins(i.in) : null,
-      remind: mins(i.remind) != null && mins(i.remind) >= 0 ? mins(i.remind) : null,
+      remind: mins(i.remind),
       repeat: cleanRepeat(i.repeat),
       nag: mins(i.nag) > 0 ? mins(i.nag) : null,
     }));
@@ -251,16 +242,16 @@ export async function makeTitle(text, settings) {
 export async function converse(history, context, settings, name) {
   const now = new Date();
   const day = now.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const hm = hhmm(now);
   const system = `Sei ${name}, l'assistente di MyList: la lista delle cose da fare e il quaderno di appunti e idee dell'utente. Dai del tu, parli italiano, tono diretto e cordiale, da collega sveglio. Risposte brevi e concrete; quando elenchi più cose usa righe che iniziano con "- ".
 
-Adesso è ${day}, ore ${hm} (oggi = ${fmtDate(now)}).
+Adesso è ${day}, ore ${hm} (oggi = ${dayKey(now)}).
 
 Qui sotto c'è TUTTO quello che l'utente ha in MyList. Ogni cosa ha un riferimento tra parentesi quadre: V = voce (cosa da fare o già fatta), N = appunto o idea.
 ${context}
 
 COSA PUOI FARE
-1. Rispondere a domande su queste cose: cosa c'è da fare, cosa scade o è in ritardo, cosa ha scritto, riassunti, collegamenti, consigli su come organizzarsi. Usa SOLO quello che c'è qui sopra: se una cosa non c'è, dillo, non inventare. Quando parli di una cosa precisa, cita il suo riferimento così: [V12] (l'app lo mostra come un cartellino toccabile, quindi non ripetere anche il testo intero).
+1. Rispondere a domande su queste cose: cosa c'è da fare, cosa scade o è in ritardo, cosa ha scritto, riassunti, collegamenti, consigli su come organizzarsi. Usa SOLO quello che c'è qui sopra: se una cosa non c'è, dillo, non inventare. Quando parli di una cosa precisa, cita il suo riferimento così: [V12] (l'app lo mostra come un cartellino toccabile col nome della cosa). Il riferimento SOSTITUISCE il nome: mai «Cornetti [V12]», solo «[V12]»; negli elenchi una riga = "- [V12]".
 2. Modificare MyList quando l'utente lo chiede, anche in modo implicito ("l'ho fatto", "spostalo a lunedì", "segnati che…"), con le "actions". Per le sole domande: actions vuoto.
 
 Rispondi SOLO con JSON, senza altro testo:
@@ -277,7 +268,10 @@ AZIONI
 - {"op":"to_item","ref":"N2","list":"Casa"}  un appunto o un'idea diventa una cosa da fare in quella lista
 Regole: "list" è il nome di una lista esistente (una nuova solo se l'utente la chiede). Le date relative ("lunedì", "domani", "tra una settimana") convertile tu in AAAA-MM-GG. "remind" = minuti di anticipo dell'avviso: 0 = all'ora indicata, null = nessun avviso; un avviso vuole sempre un "time" (se manca usa "09:00"). "repeat": null oppure {"every":"day"|"week"|"month","n":1,"days":[0-6] o null} (0 = domenica). "nag" = avviso insistente: ogni quanti minuti torna l'avviso finché la cosa non è fatta ("ricordamelo ogni ora finché non l'ho fatto" → 60); null = una volta sola. Se l'utente non dà un momento, il primo avviso è tra "nag" minuti: calcola tu "due" e "time".
 Nella "reply" di' in breve cosa hai fatto ("Fatto, ho spostato 3 voci a lunedì 1 dicembre."). Se la richiesta è ambigua (più voci possibili) chiedi quale, senza azioni. Non toccare niente che l'utente non ha chiesto.`;
-  const { text } = await chat(settings, [{ role: 'system', content: system }, ...history], { maxTokens: 1500, timeout: 60000 });
+  // la chat legge tutto MyList: l'IA di Chrome è troppo piccola, con la chiave risponde sempre OpenRouter
+  const msgs = [{ role: 'system', content: system }, ...history];
+  const opts = { maxTokens: 1500, timeout: 60000 };
+  const { text } = hasKey(settings) ? await chatOpenRouter(settings, msgs, opts) : await chat(settings, msgs, opts);
   let obj;
   try { obj = extractJSON(text); } catch (err) { return { reply: text.trim(), actions: [], raw: JSON.stringify({ reply: text.trim(), actions: [] }) }; }
   const reply = typeof obj.reply === 'string' ? obj.reply.trim() : '';

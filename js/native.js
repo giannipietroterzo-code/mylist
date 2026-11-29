@@ -12,6 +12,16 @@ export const Telefono = plugin('AscoltoTelefono'); // dettatura solo sul telefon
 const motore = () => { try { return JSON.parse(localStorage.getItem('mylist.settings.v1') || '{}').ascolto === 'telefono' && Telefono ? Telefono : Speech; } catch (e) { return Speech; } };
 const TTS = plugin('TextToSpeech');
 const App = plugin('App');
+const Files = plugin('Filesystem');
+const Share = plugin('Share');
+
+// Un file da tenere (il backup): nella WebView un download non parte, quindi lo si scrive nella cache dell'app
+// e si apre il «Condividi» di Android, da cui si salva su Drive, in File, per email…
+export async function shareFile(name, text) {
+  if (!Files || !Share) throw new Error('non disponibile in questa versione');
+  const { uri } = await Files.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+  await Share.share({ title: name, files: [uri], dialogTitle: 'Salva il backup di MyList' });
+}
 
 // —— Aggiornamenti dell'app ——
 // Fuori dal Play Store Android non aggiorna da solo: a ogni versione l'APK va su GitHub Releases e il sito pubblica

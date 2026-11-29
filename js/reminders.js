@@ -189,7 +189,7 @@ async function syncNative() {
 async function cleanupNtfy() {
   const map = read('mylist.push.v1', null);
   const topic = settings.ntfyTopic;
-  if (!map && !topic) return;
+  if (!map && topic == null) return;
   if (!navigator.onLine) return;
   let ok = true;
   const now = Date.now();
@@ -204,7 +204,7 @@ async function cleanupNtfy() {
   if (!ok) return;
   localStorage.removeItem('mylist.push.v1');
   localStorage.removeItem('mylist.doneSince.v1');
-  if (topic) { settings.ntfyTopic = ''; saveSettings(); }
+  if (topic != null) { delete settings.ntfyTopic; saveSettings(); }
 }
 
 export function syncReminders() {

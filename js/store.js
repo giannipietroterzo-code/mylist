@@ -59,7 +59,6 @@ export const DEFAULT_SETTINGS = {
   showDone: false,
   view: 'all',
   target: 'inbox',
-  ntfyTopic: '', // canale ntfy usato fino alla 1.32: resta solo finché reminders.js non ha cancellato i vecchi avvisi
   alertLevel: 'loud', // loud | normal: quanto si fanno sentire i promemoria
   chromeAI: false, // IA di Chrome attivata: risponde prima di OpenRouter
   aiName: '', // nome dell'assistente della chat ('' = Lisa)
@@ -78,15 +77,8 @@ function read(key, fallback) {
 
 export const data = read(DATA_KEY, defaultData);
 export const settings = { ...DEFAULT_SETTINGS, ...read(SET_KEY, () => ({})) };
-delete settings.autoListen; // opzione tolta: si usa la scorciatoia Detta sulla Home
-// v2: l'AI smista anche il testo scritto, non solo la dettatura
-if (/:batch$/.test(settings.model)) settings.model = settings.model.replace(/:batch$/, '');
-if ((settings.sv || 1) < 2) {
-  if (settings.aiMode === 'voice') settings.aiMode = 'always';
-  settings.sv = 2;
-}
-// v3: l'AI smista solo quello che detti; quello che scrivi va nella lista scelta nel box
-if (settings.sv < 3) {
+// v3 (1.30): l'AI smista solo quello che detti; quello che scrivi va nella lista scelta nel box
+if ((settings.sv || 1) < 3) {
   if (settings.aiMode === 'always') settings.aiMode = 'voice';
   settings.sv = 3;
 }
@@ -116,13 +108,23 @@ function normalize() {
 normalize();
 try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch (e) {}
 
+// Spazio pieno (succede con migliaia di appunti lunghi): l'app lo dice invece di perdere le modifiche in silenzio
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    window.dispatchEvent(new CustomEvent('mylist:savefail', { detail: e }));
+    return false;
+  }
+}
 export function saveData() {
   pruneTrash();
-  localStorage.setItem(DATA_KEY, JSON.stringify(data));
+  store(DATA_KEY, data);
   window.dispatchEvent(new Event('mylist:saved')); // i promemoria si riprogrammano da soli
 }
 export function saveSettings() {
-  localStorage.setItem(SET_KEY, JSON.stringify(settings));
+  store(SET_KEY, settings);
 }
 
 // Fotografia per l'"Annulla"

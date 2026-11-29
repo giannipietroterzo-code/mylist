@@ -5,7 +5,7 @@
 import { icon, listIcon } from './icons.js';
 import { data, settings, saveData, snapshot, uid, findListByName, nextColor, suggestStyle, trashNote } from './store.js';
 import { aiReady, converse } from './ai.js';
-import { dayKey, hhmm, dayFor, firstDue, remindAt, repeatLabel, nagLabel, fromNow } from './when.js';
+import { dayKey, hhmm, dayFor, firstDue, remindAt, repeatLabel, nagLabel, fromNow, mins, cleanRepeat } from './when.js';
 import { settle } from './reminders.js';
 import { voiceSupported } from './voice.js';
 import { openTalk, closeTalk, talkOpen, initTalk } from './talk.js';
@@ -67,6 +67,10 @@ function whenOf(it) {
   return s;
 }
 function context() {
+  // i riferimenti di cose eliminate non servono più; i numeri non si riusano (st.n cresce sempre),
+  // quindi un vecchio [V3] nella chat non può mai indicare una cosa diversa
+  const alive = new Set([...data.items.map((i) => i.id), ...data.notes.map((n) => n.id)]);
+  for (const id of Object.keys(st.refs)) if (!alive.has(id)) delete st.refs[id];
   const open = data.items.filter((i) => !i.done);
   const due = (i) => `${i.due || '9999'} ${i.time || '99:99'}`;
   const lists = data.lists.map((l) => {
@@ -97,13 +101,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{1,2}:\d{2}$/;
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const has = (a, k) => Object.prototype.hasOwnProperty.call(a, k);
-const mins = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.max(0, Math.round(+v)));
 const cleanTime = (v) => (TIME.test(v || '') ? v.padStart(5, '0') : null);
-function cleanRepeat(r) {
-  if (!r || !['day', 'week', 'month'].includes(r.every)) return null;
-  const days = Array.isArray(r.days) ? [...new Set(r.days.map(Number).filter((d) => d >= 0 && d <= 6))] : [];
-  return { every: r.every, n: Math.max(1, parseInt(r.n, 10) || 1), days: r.every === 'week' && days.length ? days : null };
-}
 const listName = (name) => {
   if (!str(name)) return app.targetList().name;
   return findListByName(name)?.name || `${str(name)} (nuova lista)`;
@@ -351,8 +349,39 @@ function chipHTML(ref) {
   return `<button class="ref" data-ref="${ref}" style="--c:var(--accent)">${icon(t.n.idea ? 'bulb' : 'notes')}<span>${app.esc(noteName(t.n))}</span></button>`;
 }
 const REFS = /\[\s*([VN]\d+(?:\s*[,;]\s*[VN]\d+)*)\s*\]/gi;
+const refName = (r) => { const t = byRef(r); return t ? (t.type === 'item' ? t.it.text : noteName(t.n)) : ''; };
+
+// I modelli scrivono spesso «Cornetti [V3]» anche se il cartellino mostra già il nome: il doppione si toglie,
+// sia prima sia subito dopo il riferimento (maiuscole, punteggiatura e virgolette non contano)
+const NW = '[^\\p{L}\\p{N}]';
+const wordsOf = (s) => (String(s).match(/[\p{L}\p{N}]+/gu) || []).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+// il nome intero o la sua parte finale («pannoloni» per «Prendere pannoloni»), purché di almeno 4 lettere
+const words = (s) => {
+  const w = wordsOf(s);
+  const alts = w.map((_, i) => w.slice(i).join(`${NW}+`)).filter((x, i) => i === 0 || x.replace(/\\/g, '').length >= 4);
+  return alts.length ? `(?:${alts.join('|')})` : '';
+};
+function undouble(line) {
+  const re = new RegExp(REFS.source, 'i');
+  let out = '', rest = String(line), m;
+  while ((m = re.exec(rest))) {
+    let before = rest.slice(0, m.index), after = rest.slice(m.index + m[0].length);
+    const refs = m[1].split(/\s*[,;]\s*/);
+    const p = refs.length === 1 && words(refName(refs[0]));
+    if (p) {
+      const b = before.match(new RegExp(`(^|${NW})["'«“*_]*${p}["'»”*_]*[\\s:–—-]*(\\(?)\\s*$`, 'iu'));
+      if (b) {
+        before = before.slice(0, b.index) + b[1];
+        if (b[b.length - 1]) after = after.replace(/^\s*\)/, '');
+      } else after = after.replace(new RegExp(`^[\\s:–—-]*["'«“*_]*${p}["'»”*_]*(?=$|${NW})`, 'iu'), '');
+    }
+    out += before + m[0];
+    rest = after;
+  }
+  return out + rest;
+}
 export function inline(s) {
-  return app.esc(s)
+  return app.esc(undouble(s))
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(REFS, (m, list) => list.split(/\s*[,;]\s*/).map((r) => chipHTML(r.toUpperCase())).join(' '));
 }
@@ -371,10 +400,8 @@ export function fmt(text) {
 }
 // Da leggere ad alta voce: i riferimenti diventano il nome della cosa
 export function spoken(text) {
-  return String(text).replace(REFS, (m, list) => list.split(/\s*[,;]\s*/).map((r) => {
-    const t = byRef(r);
-    return t ? (t.type === 'item' ? t.it.text : noteName(t.n)) : '';
-  }).join(', ')).replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '');
+  return String(text).split('\n').map(undouble).join('\n')
+    .replace(REFS, (m, list) => list.split(/\s*[,;]\s*/).map(refName).join(', ')).replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '');
 }
 
 export function changesHTML(m) {

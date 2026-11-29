@@ -1,19 +1,19 @@
-import { native, checkUpdate, openUpdate, Telefono } from './native.js'; // per primo: nell'app Android sostituisce dettatura e voce del browser
+import { native, checkUpdate, openUpdate, Telefono, shareFile } from './native.js'; // per primo: nell'app Android sostituisce dettatura e voce del browser
 import { icon, listIcon } from './icons.js';
 import {
   data, settings, saveData, saveSettings, snapshot, replaceData, resetAll,
   uid, norm, findListByName, nextColor, suggestStyle, LIST_COLORS, LIST_ICONS, trashNote, restoreNote, TRASH_DAYS,
 } from './store.js';
 import { voiceSupported, listen } from './voice.js';
-
-const PAUSE_MS = { short: 900, normal: 1500, long: 2500 };
-const VERSION = window.MYLIST_VERSION || '';
-import { aiReady, aiSource, chromeAI, chromeAuto, detectChromeAI, downloadChromeAI, organize, answer, makeTitle, testConnection, listModels } from './ai.js';
+import { aiReady, chromeAI, chromeAuto, detectChromeAI, downloadChromeAI, organize, answer, makeTitle, testConnection, listModels } from './ai.js';
 import { dayKey, addDays, hhmm, parseWhen, remindAt, fromNow, dayFor, firstDue, advance, repeatLabel, sameRepeat, nagLabel } from './when.js';
 import { chime, primeSound } from './sound.js';
 import { initReminders, settle, notifySupported, notifyPermission, askNotify } from './reminders.js';
 import { initChat, openChat, calledAssistant, aiName, DEFAULT_NAME } from './chat.js';
 import { chosenVoice } from './talk.js';
+
+const PAUSE_MS = { short: 900, normal: 1500, long: 2500 };
+const VERSION = window.MYLIST_VERSION || '';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -355,7 +355,7 @@ async function smartAdd(text, { viaVoice = false } = {}) {
     console.warn(err);
     const sq = localSearch(text);
     if (sq) return startSearch(sq, null, { viaVoice });
-    const note = localNote(text, inNotes());
+    const note = localNote(text, inNotes(), viaVoice);
     const done = note ? null : findDoneLocally(text);
     if (note) addItems([], { notes: [note], reveal: viaVoice });
     else if (done?.length) addItems([], { done, reveal: viaVoice });
@@ -903,7 +903,7 @@ function editItem(id) {
       const b = e.target.closest('[data-due]');
       if (!b) return;
       it.due = b.dataset.due || null;
-      if (!it.due) { it.time = null; it.remind = null; it.repeat = null; }
+      if (!it.due) { it.time = null; it.remind = null; it.repeat = null; it.nag = null; }
       settle(it);
       commit();
       editItem(id);
@@ -912,7 +912,7 @@ function editItem(id) {
     const setTime = (v) => {
       it.time = v || null;
       if (it.time && !it.due) it.due = dayFor(it.time);
-      if (!it.time) it.remind = null;
+      if (!it.time) { it.remind = null; it.nag = null; }
       settle(it);
       commit();
       editItem(id);
@@ -936,6 +936,7 @@ function editItem(id) {
       const b = e.target.closest('[data-remind]');
       if (!b) return;
       it.remind = b.dataset.remind === '' ? null : +b.dataset.remind;
+      if (it.remind == null) it.nag = null; // senza avviso non c'è niente su cui insistere
       if (it.remind != null && !it.time) it.time = '09:00';
       if (it.time && !it.due) it.due = dayFor(it.time);
       settle(it);
@@ -1350,7 +1351,7 @@ function openSettings() {
       <p class="status small" id="sStatus"></p>
     </section>
 
-    <section class="card">
+    ${native ? '' : `<section class="card">
       <h3>${icon('globe')}IA di Chrome</h3>
       <p class="muted small">L'IA integrata nel browser: gratis, senza chiave e senza mandare nulla in rete. Meno brava di OpenRouter con le frasi complicate.</p>
       <div id="sChromeAI">${chromeAIBox()}</div>
@@ -1360,7 +1361,7 @@ function openSettings() {
       </label>
       <button class="pill-btn wide ghost top-gap" id="sChromeTest">${icon('bolt')}Prova l'IA di Chrome</button>
       <p class="status small" id="sChromeStatus"></p>
-    </section>
+    </section>`}
 
     <section class="card">
       <h3>${icon('mic')}Dettatura</h3>
@@ -1409,11 +1410,13 @@ function openSettings() {
         <li><i>oggi</i>, <i>domani</i>, <i>venerdì</i>, <i>il 5 novembre</i> impostano la scadenza</li>
         <li><i>alle 16</i>, <i>tra 20 minuti</i>, <i>avvisami mezz'ora prima</i> impostano orario e avviso</li>
         <li><i>ogni giorno alle 8</i>, <i>il lunedì</i>, <i>dal lunedì al venerdì</i> la fanno ripetere</li>
+        <li><i>ricordamelo ogni ora finché non l'ho fatto</i> fa un avviso insistente</li>
+        <li><i>${esc(aiName())}, …</i> all'inizio della frase chiede all'assistente</li>
         <li><i>cerca…</i>, <i>trova…</i>, <i>qual era…</i> cercano tra voci e appunti (con l'AI ti risponde anche)</li>
         <li><i>prendi nota…</i>, <i>appunto…</i>, <i>segna che…</i> salvano un appunto nelle Note (con l'AI lo capisce anche da solo)</li>
         <li><i>si potrebbe…</i>, <i>magari…</i>, <i>sarebbe bello…</i>, <i>idea…</i> diventano Idee</li>
         <li>Scorri a destra ${icon('check')} per completare, a sinistra ${icon('trash')} per eliminare</li>
-        <li>Tieni premuta l'icona dell'app sul telefono → <b>Detta</b> per dettare al volo</li>
+        ${native ? '' : `<li>Tieni premuta l'icona dell'app sul telefono → <b>Detta</b> per dettare al volo</li>`}
       </ul>
     </section>
 
@@ -1439,8 +1442,7 @@ function openSettings() {
       saveSettings();
       renderComposer();
       $('#sTest', root).disabled = !settings.apiKey;
-      $('#sChromeAI', root).innerHTML = chromeAIBox();
-      bindChromeAI(root);
+      if ($('#sChromeAI', root)) { $('#sChromeAI', root).innerHTML = chromeAIBox(); bindChromeAI(root); }
     });
     $('#sKeyShow', root).onclick = () => { key.type = key.type === 'password' ? 'text' : 'password'; };
     $('#sAiName', root).addEventListener('input', (e) => {
@@ -1474,7 +1476,7 @@ function openSettings() {
     };
     $('#sLists', root).onclick = manageLists;
     bindReminderSettings(root);
-    bindChromeAI(root);
+    if (!native) bindChromeAI(root);
     $('#sChime', root).onclick = () => chime(settings.alertLevel !== 'normal' ? 3 : 1);
     $('#sExport', root).onclick = exportData;
     $('#sTrash', root).onclick = openTrash;
@@ -1547,11 +1549,18 @@ async function openModelPicker() {
   });
 }
 
-function exportData() {
-  const blob = new Blob([JSON.stringify({ app: 'MyList', version: 1, exportedAt: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' });
+async function exportData() {
+  const json = JSON.stringify({ app: 'MyList', version: 1, exportedAt: new Date().toISOString(), ...data }, null, 2);
+  const name = `mylist-backup-${dayKey(new Date())}.json`;
+  // nell'app Android la WebView non scarica i file: il backup si condivide (Drive, email, File…)
+  if (native) {
+    try { await shareFile(name, json); } catch (err) { if (!/cancel/i.test(err?.message || '')) toast(`Backup non riuscito: ${err?.message || err}`); }
+    return;
+  }
+  const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `mylist-backup-${dayKey(new Date())}.json`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -1633,7 +1642,7 @@ function startVoice() {
           $('#voiceHint').textContent = err === 'not-allowed'
             ? 'Permesso microfono negato'
             : err === 'network' ? 'Serve la connessione per dettare' : 'Non ho sentito nulla';
-          $('#voiceText').textContent = err === 'not-allowed' ? 'Abilitalo dalle impostazioni del sito' : 'Tocca il cerchio per riprovare';
+          $('#voiceText').textContent = err === 'not-allowed' ? (native ? 'Abilitalo da Impostazioni Android → App → MyList → Autorizzazioni' : 'Abilitalo dalle impostazioni del sito') : 'Tocca il cerchio per riprovare';
           $('#voiceOrbIco').innerHTML = icon('mic');
           return;
         }
@@ -1864,8 +1873,6 @@ handleLaunchParams();
 setInterval(() => {
   if (!document.hidden && !document.querySelector('.item.swiping, .item.collapse') && !$('#newText').matches(':focus')) renderMain();
 }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-// Avviso arrivato con l'app aperta: vibra e mostralo, con "Fatto" a portata di dito
 // IA di Chrome: se il browser ce l'ha, fa da riserva quando manca la chiave OpenRouter
 detectChromeAI().then((st) => { if (st !== 'none') render(); });
 // Appunti senza titolo (salvati senza AI o prima di questa versione): l'AI glielo scrive con calma
@@ -1873,6 +1880,7 @@ setTimeout(() => data.notes.filter((n) => !n.titleFor && !n.userTitle).slice(0, 
 primeSound();
 // La chat con l'assistente: le serve sapere come l'app completa, apre e disegna le cose
 initChat({ render, listOf, complete, dueLabel, toast, editItem, editNote, speak, cv, esc, autoTitle, openSettings, targetList, ui });
+// Avviso arrivato con l'app aperta: vibra e mostralo, con "Fatto" a portata di dito
 initReminders({
   fire: (it, late, k) => {
     const loud = settings.alertLevel !== 'normal';
@@ -1909,3 +1917,4 @@ else if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
 }
 navigator.storage?.persist?.();
+window.addEventListener('mylist:savefail', () => toast('Memoria del telefono piena: le ultime modifiche non sono salvate. Esporta un backup e svuota il cestino.'));
