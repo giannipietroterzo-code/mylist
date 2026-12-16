@@ -1,5 +1,5 @@
 {
-  "version": "1.37",
-  "url": "https://github.com/giannipietroterzo-code/mylist/releases/download/v1.37/MyList-1.37.apk",
-  "notes": "Revisione completa: Esporta funziona nell'app (Condividi di Android), Lisa non ripete più i nomi accanto ai cartellini, correzioni e pulizia"
+  "version": "1.38",
+  "url": "https://github.com/giannipietroterzo-code/mylist/releases/download/v1.38/MyList-1.38.apk",
+  "notes": "Lisa sa se le modifiche proposte sono state applicate: niente più finti doppioni o voci appena aggiunte introvabili"
 }
