@@ -66,6 +66,8 @@ function whenOf(it) {
   if (it.nag && remindAt(it) != null) s += ` · avviso insistente ${nagLabel(it.nag)} finché non è fatta`;
   return s;
 }
+// le voci appena aggiunte (anche da te in questa chat) si riconoscono: non sono doppioni
+const fresh = (i) => (Date.now() - (i.createdAt || 0) < 3 * 3600e3 ? ` · aggiunta oggi alle ${hhmm(new Date(i.createdAt))}` : '');
 function context() {
   // i riferimenti di cose eliminate non servono più; i numeri non si riusano (st.n cresce sempre),
   // quindi un vecchio [V3] nella chat non può mai indicare una cosa diversa
@@ -75,7 +77,7 @@ function context() {
   const due = (i) => `${i.due || '9999'} ${i.time || '99:99'}`;
   const lists = data.lists.map((l) => {
     const its = open.filter((i) => app.listOf(i).id === l.id).sort((a, b) => (due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : 0));
-    return `## ${l.name}\n${its.length ? its.map((i) => `[${refOf('V', i.id)}] ${clip(i.text, 300)}${whenOf(i)}`).join('\n') : '(niente da fare)'}`;
+    return `## ${l.name}\n${its.length ? its.map((i) => `[${refOf('V', i.id)}] ${clip(i.text, 300)}${whenOf(i)}${fresh(i)}`).join('\n') : '(niente da fare)'}`;
   });
   const since = Date.now() - 30 * 864e5;
   const done = data.items.filter((i) => i.done && (i.doneAt || 0) > since).sort((a, b) => b.doneAt - a.doneAt).slice(0, 60);
@@ -290,7 +292,7 @@ async function turn(text) {
   try {
     // le ultime 20 battute; le risposte dell'assistente tornano al modello nel loro JSON
     const history = st.msgs.filter((x) => x.role === 'user' || x.raw).slice(-20)
-      .map((x) => (x.role === 'user' ? { role: 'user', content: x.text } : { role: 'assistant', content: x.raw }));
+      .map((x) => (x.role === 'user' ? { role: 'user', content: x.text } : { role: 'assistant', content: withOutcome(x) }));
     const r = await converse(history, context(), settings, aiName());
     const ops = plan(r.actions);
     m = {
@@ -313,6 +315,24 @@ async function turn(text) {
   }
   return m;
 }
+// Il "sì" o Applica, lo Scarta e l'Annulla li gestisce l'app senza passare dal modello: senza l'esito
+// il modello non sa se le sue modifiche ci sono davvero, e scambia per doppioni le voci appena aggiunte
+// (o non trova quelle mai confermate)
+const OUTCOME = {
+  applied: 'applicate: sono già nei dati di MyList qui sopra, non rifarle',
+  pending: "in attesa della conferma dell'utente: nei dati qui sopra NON ci sono ancora",
+  discarded: "scartate dall'utente: non fatte",
+  undone: "annullate dall'utente: è tutto com'era prima",
+};
+function withOutcome(m) {
+  if (!m.actions?.length) return m.raw;
+  try {
+    const o = JSON.parse(m.raw);
+    o.esito = (m.changes?.length ? OUTCOME[m.state] : null) || 'nessuna modifica fatta (azioni non valide)';
+    return JSON.stringify(o);
+  } catch (err) { return m.raw; }
+}
+
 // l'ultima risposta dell'assistente (per "sì", "no", "annulla" detti a voce)
 export const lastReply = () => [...st.msgs].reverse().find((m) => m.role === 'assistant');
 export const canUndo = (m) => !!m && undos.has(m.id);
