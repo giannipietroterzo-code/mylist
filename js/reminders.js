@@ -11,6 +11,10 @@ import { native, Notif } from './native.js';
 
 const APP_URL = new URL('./', location.href).href;
 const NATIVE_KEY = 'mylist.native.v1'; // { id numerico: "momento|testo|sequenza" } avvisi programmati su Android
+// { id numerico: "idVoce|giorno|momento" } ogni notifica mandata ad Android, rinvii (+10 min) compresi:
+// serve a ritrovarle e toglierle quando la voce viene fatta (Android non restituisce i nostri dati)
+const SENT_KEY = 'mylist.sent.v1';
+const remember = (pairs) => { const s = read(SENT_KEY, {}); pairs.forEach(([id, v]) => { s[id] = v; }); localStorage.setItem(SENT_KEY, JSON.stringify(s)); };
 const NATIVE_HORIZON = 14 * 864e5;
 const NAG_MAX = 24; // ripetizioni insistenti programmate in anticipo per ogni volta (le altre alle aperture successive)
 
@@ -143,7 +147,11 @@ function prepareNative() {
       if (!done) return;
       if (actionId === 'done') onRemoteDone(...done.split('|'));
       else if (actionId === 'snooze') {
-        Notif.schedule({ notifications: [{ ...n, id: nid(`${done}-s${Date.now()}`), schedule: { at: new Date(Date.now() + 10 * 60000), allowWhileIdle: true } }] }).catch(() => {});
+        // si tiene nota del rinvio: se nel frattempo la voce viene fatta o eliminata, va cancellato anche lui
+        const id = nid(`${done}-s${Date.now()}`), at = Date.now() + 10 * 60000;
+        Notif.schedule({ notifications: [{ ...n, id, schedule: { at: new Date(at), allowWhileIdle: true } }] })
+          .then(() => remember([[id, `${done}|${at}`]]))
+          .catch(() => {});
       }
     });
   })();
@@ -181,6 +189,29 @@ async function syncNative() {
     } catch (err) { console.warn('notifiche native', err); }
   }
   localStorage.setItem(NATIVE_KEY, JSON.stringify(map));
+  // anche quelle programmate prima che esistesse il registro (aggiornamento dalla 1.38)
+  remember([...want].filter(([id]) => map[id]).map(([id, { it, due, at }]) => [id, `${it.id}|${due}|${at}`]));
+  await dropStale(now);
+}
+
+// Una volta non è più da fare se la voce non c'è, è fatta, o (ricorrente) è già passata alla volta dopo
+function stillDue(id, due) {
+  const it = data.items.find((i) => i.id === id);
+  return !!it && !it.done && !(it.repeat && due && it.due > due);
+}
+// Cosa fatta nel frattempo (dall'app, a voce, da Lisa, dalla notifica): spariscono i rinvii ancora da suonare
+// e le sue notifiche già sul telefono. Le altre restano. Il registro tiene solo gli ultimi 3 giorni.
+async function dropStale(now) {
+  const sent = read(SENT_KEY, {});
+  const stale = Object.keys(sent).filter((id) => { const [it, due] = sent[id].split('|'); return !stillDue(it, due); });
+  if (stale.length) {
+    await Notif.cancel({ notifications: stale.map((id) => ({ id: +id })) }).catch(() => {});
+    const shown = (await Notif.getDeliveredNotifications().catch(() => null))?.notifications || [];
+    const off = shown.filter((n) => stale.includes(String(n.id)));
+    if (off.length) await Notif.removeDeliveredNotifications({ notifications: off.map(({ id, tag }) => ({ id, tag })) }).catch(() => {});
+  }
+  for (const id of Object.keys(sent)) if (stale.includes(id) || +sent[id].split('|')[2] < now - 3 * 864e5) delete sent[id];
+  localStorage.setItem(SENT_KEY, JSON.stringify(sent));
 }
 
 // —— Addio ntfy ——

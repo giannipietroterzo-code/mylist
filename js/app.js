@@ -121,7 +121,7 @@ function noteDate(ms) {
 
 // ---------- "Ho preso le patate" → spunta "Prendere le patate" (anche senza AI) ----------
 // Frasi al passato: "ho preso…", "abbiamo pagato…", "comprato il latte", "fatta la lavatrice", "spunta il pane", "la spesa è fatta"
-const DONE_HEAD = /^(?:ok|okay|ecco|allora|bene)?[\s,]*(?:(?:ho|abbiamo|hai)\s+(?:già\s+|appena\s+|finalmente\s+)?\p{L}+[ts][oaie]|\p{L}+(?:at|ut|it)[oaie]|fatt[oaie]|pres[oaie]|mess[oaie]|scritt[oaie]|spunta|completa|segna)(?=[\s,:.!]|$)/iu;
+const DONE_HEAD = /^(?:ok|okay|ecco|allora|bene)?[\s,]*(?:(?:ce\s+)?l['’]\s*(?:ho|abbiamo)\s+(?:già\s+|appena\s+|finalmente\s+)?)?(?:(?:ho|abbiamo|hai)\s+(?:già\s+|appena\s+|finalmente\s+)?\p{L}+[ts][oaie]|\p{L}+(?:at|ut|it)[oaie]|fatt[oaie]|pres[oaie]|mess[oaie]|scritt[oaie]|spunta|completa|segna)(?=[\s,:.!]|$)/iu;
 const DONE_TAIL = /\s+(?:è\s+|sono\s+)?(?:fatt[oaie]|complet[ao]t[oaie]|finit[oaie]|pres[oaie]|comprat[oaie]|sistemat[oaie])(?:\s+come\s+fatt[oaie])?[.!]*$/iu;
 const STOP = new Set(['del', 'della', 'dello', 'dei', 'degli', 'delle', 'dal', 'dalla', 'dai', 'nel', 'nella', 'nei', 'nelle', 'per', 'con', 'sul', 'sulla', 'tra', 'fra',
   'che', 'una', 'uno', 'gli', 'alla', 'allo', 'agli', 'alle', 'mio', 'mia', 'miei', 'mie', 'tuo', 'tua', 'suo', 'sua', 'poi', 'anche', 'gia', 'ancora',
@@ -132,11 +132,23 @@ const words = (t) => norm(t).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2
 const UNTIL_NOT = /(?:^|\s)(?:finch[eé]|fino\s+a\s+(?:quando|che)|fintanto\s+che|fin\s+quando)\s+non\s/iu;
 const looksDone = (t) => !UNTIL_NOT.test(t) && (DONE_HEAD.test(t.trim()) || DONE_TAIL.test(t.trim()));
 
+// "Fatto!", "l'ho fatto" senza dire cosa: è la risposta all'ultimo avviso arrivato (nelle ultime 6 ore)
+const RECENT_ALERT = 6 * 3600e3;
+function lastAlerted() {
+  const now = Date.now();
+  return data.items.filter((i) => !i.done && i.fired && i.fired <= now && now - i.fired < RECENT_ALERT).sort((a, b) => b.fired - a.fired)[0] || null;
+}
+const doneRest = (t) => t.replace(DONE_HEAD, '').replace(DONE_TAIL, '');
+// via anche "l'ho", "ce l'ho", "ok", "sì": resta solo quello che dice *cosa* è fatto
+const BARE = /(?<!\p{L})(?:(?:ce\s+)?l['’]?\s*(?:ho|abbiamo)|ok(?:ay)?|s[iì]|ecco|eh|beh|allora|finalmente|ormai|appena|gi[aà])(?!\p{L})/giu;
+const bareDone = (text) => looksDone(text.trim()) && !words(doneRest(text.trim()).replace(BARE, ' ')).length;
+
 // null = non è una frase "già fatto"; altrimenti gli id delle voci aperte che corrispondono (può essere vuoto)
 function findDoneLocally(text) {
   const t = text.trim();
   if (!looksDone(t)) return null;
-  const rest = t.replace(DONE_HEAD, '').replace(DONE_TAIL, '');
+  if (bareDone(t)) { const it = lastAlerted(); return it ? [it.id] : []; }
+  const rest = doneRest(t).replace(BARE, ' ');
   const open = data.items.filter((i) => !i.done);
   const cur = currentList()?.id;
   const ids = new Set();
@@ -287,6 +299,11 @@ async function smartAdd(text, { viaVoice = false } = {}) {
   // "Lisa, cosa devo fare oggi?": chiamato per nome (scritto o detto) risponde l'assistente, in chat
   const asked = calledAssistant(text);
   if (asked != null) return openChat(asked, { viaVoice });
+  // "fatto" e basta: niente da chiedere all'AI, è l'ultima voce che ti ha avvisato
+  if (bareDone(text)) {
+    const done = findDoneLocally(text);
+    return done.length ? addItems([], { done, reveal: viaVoice }) : toast('Fatto cosa? Nessun avviso nelle ultime ore: dimmi anche quale voce');
+  }
   const useAI = aiReady(settings) && (settings.aiMode === 'always' || (settings.aiMode === 'voice' && viaVoice));
   // Se l'utente ha usato #lista esplicitamente, non serve l'AI
   if (!useAI || /\s?#[\p{L}]/u.test(text)) {

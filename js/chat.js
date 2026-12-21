@@ -66,8 +66,14 @@ function whenOf(it) {
   if (it.nag && remindAt(it) != null) s += ` · avviso insistente ${nagLabel(it.nag)} finché non è fatta`;
   return s;
 }
-// le voci appena aggiunte (anche da te in questa chat) si riconoscono: non sono doppioni
-const fresh = (i) => (Date.now() - (i.createdAt || 0) < 3 * 3600e3 ? ` · aggiunta oggi alle ${hhmm(new Date(i.createdAt))}` : '');
+// le voci appena aggiunte (anche da te in questa chat) si riconoscono: non sono doppioni;
+// e quelle che hanno appena mandato un avviso: un "fatto!" senza nome di solito risponde a loro
+const fresh = (i) => {
+  const now = Date.now();
+  let s = now - (i.createdAt || 0) < 3 * 3600e3 ? ` · aggiunta oggi alle ${hhmm(new Date(i.createdAt))}` : '';
+  if (!i.done && i.fired && i.fired <= now && now - i.fired < 6 * 3600e3) s += ` · TI HA AVVISATO alle ${hhmm(new Date(i.fired))}`;
+  return s;
+};
 function context() {
   // i riferimenti di cose eliminate non servono più; i numeri non si riusano (st.n cresce sempre),
   // quindi un vecchio [V3] nella chat non può mai indicare una cosa diversa
